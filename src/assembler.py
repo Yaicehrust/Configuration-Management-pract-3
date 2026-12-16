@@ -1,56 +1,49 @@
-"""CLI ассемблера первого этапа."""
+"""CLI ассемблера, преобразующего YAML в бинарную программу УВМ."""
 
 import argparse
-import json
 import sys
 from pathlib import Path
 
-import yaml
-
+from src.codec import encode_program
 from src.errors import AssemblerError
-from src.formatter import format_ir
+from src.formatter import format_ir, format_machine_code
 from src.parser import parse_yaml_file
 
-DEFAULT_OUTPUT = Path("output/program.ir.json")
+DEFAULT_OUTPUT = Path("output/program.bin")
 
 
 def build_argument_parser() -> argparse.ArgumentParser:
-    """Создаёт описание аргументов CLI."""
-    description = (
-        "Преобразование YAML-программы УВМ "
-        "в промежуточное представление IR"
-    )
-    parser = argparse.ArgumentParser(description=description)
-    parser.add_argument(
-        "input", type=Path, help="путь к входному YAML-файлу"
-    )
+    """Создаёт описание параметров командной строки ассемблера."""
+    parser = argparse.ArgumentParser(description="Ассемблер учебной УВМ")
+    parser.add_argument("input", type=Path, help="Входной YAML-файл")
     parser.add_argument(
         "-o", "--output", type=Path, default=DEFAULT_OUTPUT,
-        help="путь для сохранения IR в JSON"
+        help="Путь для сохранения бинарного файла"
     )
     parser.add_argument(
         "--test", action="store_true",
-        help="показать IR без сохранения файла"
+        help="Показать IR и машинные байты без сохранения файла"
     )
     return parser
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Обрабатывает входной YAML-файл."""
-    arguments = build_argument_parser().parse_args(argv)
+    """Разбирает YAML, кодирует команды и сохраняет бинарный файл."""
+    args = build_argument_parser().parse_args(argv)
     try:
-        instructions = parse_yaml_file(arguments.input)
-        if arguments.test:
+        instructions = parse_yaml_file(args.input)
+        binary = encode_program(instructions)
+        if args.test:
             print(format_ir(instructions))
+            print()
+            print(format_machine_code(instructions))
             return 0
-        arguments.output.parent.mkdir(parents=True, exist_ok=True)
-        data = [item.to_dict() for item in instructions]
-        text = json.dumps(data, ensure_ascii=False, indent=2)
-        arguments.output.write_text(text + "\n", encoding="utf-8")
-    except (AssemblerError, OSError, yaml.YAMLError) as error:
-        print(f"Ошибка: {error}", file=sys.stderr)
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        args.output.write_bytes(binary)
+    except (AssemblerError, OSError) as error:
+        print(f"Ошибка ассемблера: {error}", file=sys.stderr)
         return 1
-    print(f"IR сохранено в файл: {arguments.output}")
+    print(f"Создан файл: {args.output} ({len(binary)} байт)")
     return 0
 
 

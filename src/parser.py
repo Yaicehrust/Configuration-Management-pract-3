@@ -1,4 +1,4 @@
-"""Преобразование YAML-программы в IR."""
+"""Преобразование YAML-программы в промежуточное представление IR."""
 
 from pathlib import Path
 from typing import Any, Callable
@@ -19,7 +19,7 @@ ParserFunction = Callable[[dict[str, Any], int], Instruction]
 
 
 def _as_mapping(value: Any, context: str) -> dict[str, Any]:
-    """Проверяет словарь."""
+    """Проверяет, что YAML-значение является словарём."""
     if not isinstance(value, dict):
         raise AssemblerError(f"{context}: ожидался YAML-объект")
     return value
@@ -28,20 +28,16 @@ def _as_mapping(value: Any, context: str) -> dict[str, Any]:
 def _check_keys(
     data: dict[str, Any], expected: set[str], context: str
 ) -> None:
-    """Проверяет набор полей словаря."""
+    """Проверяет отсутствие пропущенных и неизвестных полей."""
     actual = set(data)
     missing = expected - actual
     unknown = actual - expected
     if missing:
         names = ", ".join(sorted(missing))
-        message = (
-            f"{context}: нет обязательных полей: {names}"
-        )
-        raise AssemblerError(message)
+        raise AssemblerError(f"{context}: нет обязательных полей: {names}")
     if unknown:
         names = ", ".join(sorted(unknown))
-        message = f"{context}: неизвестные поля: {names}"
-        raise AssemblerError(message)
+        raise AssemblerError(f"{context}: неизвестные поля: {names}")
 
 
 def _get_integer(
@@ -51,24 +47,20 @@ def _get_integer(
     maximum: int,
     context: str,
 ) -> int:
-    """Проверяет тип и диапазон целого поля."""
+    """Проверяет тип и диапазон целого поля YAML."""
     value = data[key]
     if isinstance(value, bool) or not isinstance(value, int):
-        raise AssemblerError(
-            f"{context}: поле '{key}' должно быть "
-            "целым числом"
-        )
-    if not minimum <= value <= maximum:
-        message = (
-            f"{context}: поле '{key}' должно быть "
-            f"от {minimum} до {maximum}"
-        )
+        message = f"{context}: поле '{key}' должно быть целым числом"
         raise AssemblerError(message)
+    if value < minimum or value > maximum:
+        raise AssemblerError(
+            f"{context}: поле '{key}' должно быть от {minimum} до {maximum}"
+        )
     return value
 
 
 def _parse_load(data: dict[str, Any], number: int) -> Instruction:
-    """Разбирает команду загрузки константы."""
+    """Преобразует YAML-команду загрузки константы в IR."""
     context = f"Команда {number} (load_const)"
     _check_keys(data, {"command", "register", "value"}, context)
     register = _get_integer(
@@ -81,29 +73,25 @@ def _parse_load(data: dict[str, Any], number: int) -> Instruction:
 
 
 def _parse_read(data: dict[str, Any], number: int) -> Instruction:
-    """Разбирает команду чтения из памяти."""
+    """Преобразует YAML-команду чтения из памяти в IR."""
     context = f"Команда {number} (read)"
-    expected = {
-        "command", "base_register", "offset", "destination_register"
-    }
-    _check_keys(data, expected, context)
+    fields = {"command", "base_register", "offset", "destination_register"}
+    _check_keys(data, fields, context)
     base = _get_integer(
         data, "base_register", REGISTER_MIN, REGISTER_MAX, context
     )
     offset = _get_integer(data, "offset", OFFSET_MIN, OFFSET_MAX, context)
-    destination = _get_integer(
+    dest = _get_integer(
         data, "destination_register", REGISTER_MIN, REGISTER_MAX, context
     )
-    return Instruction("read", 0, base, offset, destination)
+    return Instruction("read", 0, base, offset, dest)
 
 
 def _parse_write(data: dict[str, Any], number: int) -> Instruction:
-    """Разбирает команду записи в память."""
+    """Преобразует YAML-команду записи в память в IR."""
     context = f"Команда {number} (write)"
-    expected = {
-        "command", "source_register", "base_register", "offset"
-    }
-    _check_keys(data, expected, context)
+    fields = {"command", "source_register", "base_register", "offset"}
+    _check_keys(data, fields, context)
     source = _get_integer(
         data, "source_register", REGISTER_MIN, REGISTER_MAX, context
     )
@@ -115,10 +103,10 @@ def _parse_write(data: dict[str, Any], number: int) -> Instruction:
 
 
 def _parse_max(data: dict[str, Any], number: int) -> Instruction:
-    """Разбирает команду поиска максимума."""
+    """Преобразует YAML-команду MAX в IR."""
     context = f"Команда {number} (max)"
-    expected = {"command", "target_register", "address_register"}
-    _check_keys(data, expected, context)
+    fields = {"command", "target_register", "address_register"}
+    _check_keys(data, fields, context)
     target = _get_integer(
         data, "target_register", REGISTER_MIN, REGISTER_MAX, context
     )
@@ -137,44 +125,36 @@ PARSERS: dict[str, ParserFunction] = {
 
 
 def parse_instruction(raw: Any, number: int) -> Instruction:
-    """Выбирает разборщик команды."""
+    """Находит разборщик команды и проверяет её параметры."""
     context = f"Команда {number}"
     data = _as_mapping(raw, context)
     command = data.get("command")
     if not isinstance(command, str):
-        raise AssemblerError(
-            f"{context}: поле 'command' должно быть "
-            "строкой"
-        )
+        raise AssemblerError(f"{context}: поле 'command' должно быть строкой")
     parser = PARSERS.get(command)
     if parser is None:
-        available = ", ".join(PARSERS)
-        message = (
-            f"{context}: неизвестная команда '{command}'. "
-            f"Доступны: {available}"
-        )
-        raise AssemblerError(message)
+        raise AssemblerError(f"{context}: неизвестная команда '{command}'")
     return parser(data, number)
 
 
 def parse_program(document: Any) -> list[Instruction]:
-    """Создаёт список команд IR."""
+    """Проверяет структуру YAML и создаёт список IR-команд."""
     root = _as_mapping(document, "Документ")
     _check_keys(root, {"program"}, "Документ")
     program = root["program"]
     if not isinstance(program, list) or not program:
-        raise AssemblerError(
-            "Поле 'program' должно быть непустым "
-            "списком"
-        )
+        raise AssemblerError("Поле 'program' должно быть непустым списком")
     return [
         parse_instruction(raw, index)
         for index, raw in enumerate(program, start=1)
     ]
 
 
-def parse_yaml_file(path: Path) -> list[Instruction]:
-    """Читает файл и создаёт список IR-команд."""
-    content = path.read_text(encoding="utf-8")
-    document = yaml.safe_load(content)
+def parse_yaml_file(path: str | Path) -> list[Instruction]:
+    """Читает YAML-файл и преобразует его содержимое в IR."""
+    try:
+        content = Path(path).read_text(encoding="utf-8")
+        document = yaml.safe_load(content)
+    except (OSError, yaml.YAMLError) as error:
+        raise AssemblerError(f"Не удалось прочитать YAML: {error}") from error
     return parse_program(document)
