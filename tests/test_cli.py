@@ -1,41 +1,23 @@
-"""Проверки CLI ассемблера."""
-
-import json
+"""Проверки основного режима работы ассемблера."""
 
 from src.assembler import main
 
-
 EXAMPLE_FILE = "examples/all_commands.yaml"
+EXPECTED_BYTES = bytes.fromhex(
+    "5B 6E 02 00 70 6A 80 04 65 C8 03 07 CF 11"
+)
 
 
-def test_test_mode_prints_ir(capsys) -> None:
-    """Проверяет вывод IR в тестовом режиме."""
-    result = main([EXAMPLE_FILE, "--test"])
+def test_cli_test_mode_and_binary_output(tmp_path, capsys) -> None:
+    """Проверяет диагностический вывод и создание бинарного файла."""
+    test_result = main([EXAMPLE_FILE, "--test"])
     output = capsys.readouterr().out
-
-    assert result == 0
+    assert test_result == 0
     assert "LOAD_CONST" in output
-    assert "A = 3" in output
-    assert "B = 11" in output
-    assert "C = 311" in output
-    assert "READ" in output
-    assert "WRITE" in output
-    assert "MAX" in output
+    assert "Машинный код" in output
+    assert "5B 6E 02 00" in output
 
-
-def test_normal_mode_writes_json(tmp_path) -> None:
-    """Проверяет сохранение IR в JSON-файл."""
-    output_file = tmp_path / "program.ir.json"
-
-    result = main([EXAMPLE_FILE, "--output", str(output_file)])
-    data = json.loads(output_file.read_text(encoding="utf-8"))
-
+    binary_path = tmp_path / "program.bin"
+    result = main([EXAMPLE_FILE, "--output", str(binary_path)])
     assert result == 0
-    assert len(data) == 4
-    assert data[0] == {
-        "command": "load_const",
-        "A": 3,
-        "B": 11,
-        "C": 311,
-        "D": None,
-    }
+    assert binary_path.read_bytes() == EXPECTED_BYTES
