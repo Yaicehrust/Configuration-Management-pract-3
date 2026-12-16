@@ -11,12 +11,21 @@ from src.errors import ExecutionError
 from src.ir import Instruction
 from src.memory import Memory
 
+EXPECTED_MAX_VALUE = 65
+MAX_RESULT_REGISTER = 2
+MAX_RESULT_ADDRESS = 200
+SIGNED_VALUE_ADDRESS = 100
+EXPECTED_SIGNED_VALUE = -345
+
 
 def test_memory_signed_value() -> None:
     """Проверяет запись и чтение отрицательного 32-битного значения."""
     memory = Memory(b"")
-    memory.write_int32(100, -345)
-    assert memory.read_int32(100) == -345
+    memory.write_int32(SIGNED_VALUE_ADDRESS, EXPECTED_SIGNED_VALUE)
+    assert (
+        memory.read_int32(SIGNED_VALUE_ADDRESS)
+        == EXPECTED_SIGNED_VALUE
+    )
 
 
 def test_cpu_executes_read_write_and_max() -> None:
@@ -35,8 +44,11 @@ def test_cpu_executes_read_write_and_max() -> None:
     ]
     cpu = CPU(encode_program(program))
     cpu.run()
-    assert cpu.registers[2] == 65
-    assert cpu.memory.read_int32(200) == 65
+    assert cpu.registers[MAX_RESULT_REGISTER] == EXPECTED_MAX_VALUE
+    assert (
+        cpu.memory.read_int32(MAX_RESULT_ADDRESS)
+        == EXPECTED_MAX_VALUE
+    )
 
 
 def test_cpu_rejects_truncated_command() -> None:

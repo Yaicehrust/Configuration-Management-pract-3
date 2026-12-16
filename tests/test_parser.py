@@ -5,6 +5,12 @@ import pytest
 from src.errors import AssemblerError
 from src.parser import parse_program
 
+EXPECTED_FIELDS = [
+    (3, 11, 311, None),
+    (0, 14, 53, 36),
+    (5, 12, 484, 56),
+    (7, 57, 8, None),
+]
 
 def test_all_reference_commands() -> None:
     """Проверяет поля четырёх команд из спецификации."""
@@ -27,12 +33,7 @@ def test_all_reference_commands() -> None:
     }
     instructions = parse_program(document)
     fields = [(item.a, item.b, item.c, item.d) for item in instructions]
-    assert fields == [
-        (3, 11, 311, None),
-        (0, 14, 53, 36),
-        (5, 12, 484, 56),
-        (7, 57, 8, None),
-    ]
+    assert fields == EXPECTED_FIELDS
 
 
 def test_load_const_accepts_signed_boundaries() -> None:

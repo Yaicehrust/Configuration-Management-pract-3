@@ -8,12 +8,19 @@ import yaml
 from src.errors import AssemblerError
 from src.ir import Instruction
 
-REGISTER_MIN = 0
-REGISTER_MAX = 63
-LOAD_VALUE_MIN = -(2**21)
-LOAD_VALUE_MAX = (2**21) - 1
-OFFSET_MIN = 0
-OFFSET_MAX = (2**12) - 1
+from src.constants import (
+    LOAD_CONST_MAX,
+    LOAD_CONST_MIN,
+    LOAD_CONST_OPCODE,
+    MAX_OPCODE,
+    OFFSET_MAX,
+    OFFSET_MIN,
+    READ_OPCODE,
+    REGISTER_MAX,
+    REGISTER_MIN,
+    WRITE_OPCODE,
+)
+from src.errors import AssemblerError
 
 ParserFunction = Callable[[dict[str, Any], int], Instruction]
 
@@ -36,7 +43,7 @@ def _check_keys(
         names = ", ".join(sorted(missing))
         raise AssemblerError(f"{context}: нет обязательных полей: {names}")
     if unknown:
-        names = ", ".join(sorted(unknown))
+        names = ", ".join(sorted(map(str, unknown)))
         raise AssemblerError(f"{context}: неизвестные поля: {names}")
 
 
@@ -67,9 +74,9 @@ def _parse_load(data: dict[str, Any], number: int) -> Instruction:
         data, "register", REGISTER_MIN, REGISTER_MAX, context
     )
     value = _get_integer(
-        data, "value", LOAD_VALUE_MIN, LOAD_VALUE_MAX, context
+        data, "value", LOAD_CONST_MIN, LOAD_CONST_MAX, context
     )
-    return Instruction("load_const", 3, register, value)
+    return Instruction("load_const", LOAD_CONST_OPCODE, register, value)
 
 
 def _parse_read(data: dict[str, Any], number: int) -> Instruction:
@@ -84,7 +91,7 @@ def _parse_read(data: dict[str, Any], number: int) -> Instruction:
     dest = _get_integer(
         data, "destination_register", REGISTER_MIN, REGISTER_MAX, context
     )
-    return Instruction("read", 0, base, offset, dest)
+    return Instruction("read", READ_OPCODE, base, offset, dest)
 
 
 def _parse_write(data: dict[str, Any], number: int) -> Instruction:
@@ -99,7 +106,7 @@ def _parse_write(data: dict[str, Any], number: int) -> Instruction:
         data, "base_register", REGISTER_MIN, REGISTER_MAX, context
     )
     offset = _get_integer(data, "offset", OFFSET_MIN, OFFSET_MAX, context)
-    return Instruction("write", 5, source, offset, base)
+    return Instruction("write", WRITE_OPCODE, source, offset, base)
 
 
 def _parse_max(data: dict[str, Any], number: int) -> Instruction:
@@ -113,7 +120,7 @@ def _parse_max(data: dict[str, Any], number: int) -> Instruction:
     address = _get_integer(
         data, "address_register", REGISTER_MIN, REGISTER_MAX, context
     )
-    return Instruction("max", 7, target, address)
+    return Instruction("max", MAX_OPCODE, target, address)
 
 
 PARSERS: dict[str, ParserFunction] = {
@@ -155,6 +162,6 @@ def parse_yaml_file(path: str | Path) -> list[Instruction]:
     try:
         content = Path(path).read_text(encoding="utf-8")
         document = yaml.safe_load(content)
-    except (OSError, yaml.YAMLError) as error:
+    except (OSError, UnicodeError, yaml.YAMLError) as error:
         raise AssemblerError(f"Не удалось прочитать YAML: {error}") from error
     return parse_program(document)

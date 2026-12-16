@@ -9,6 +9,7 @@ MAX_FILE_LINES = 1000
 MAX_FUNCTION_LINES = 40
 MAX_ARGUMENTS = 7
 MAX_COMPLEXITY = 10
+PYTHON_SOURCE_DIRS = ("src", "tests", "scripts")
 
 
 def complexity(node: ast.FunctionDef | ast.AsyncFunctionDef) -> int:
@@ -34,13 +35,23 @@ def argument_count(node: ast.FunctionDef | ast.AsyncFunctionDef) -> int:
     return count
 
 
+def source_files() -> list[Path]:
+    """Find Python files in source, test and helper directories."""
+    files = [
+        path
+        for directory in PYTHON_SOURCE_DIRS
+        for path in Path(directory).rglob("*.py")
+    ]
+    return sorted(files)
+
+
 def check_file(path: Path) -> list[str]:
     """Return style violations found in one Python source file."""
     source = path.read_text(encoding="utf-8")
     lines = source.splitlines()
     issues = []
-    if len(lines) >= MAX_FILE_LINES:
-        issues.append(f"{path}: файл длиннее {MAX_FILE_LINES - 1} строк")
+    if len(lines) > MAX_FILE_LINES:
+        issues.append(f"{path}: файл длиннее {MAX_FILE_LINES} строк")
     for number, line in enumerate(lines, start=1):
         if len(line) > MAX_LINE_LENGTH:
             issues.append(f"{path}:{number}: строка длиннее 80 символов")
@@ -50,13 +61,17 @@ def check_file(path: Path) -> list[str]:
     for node in ast.walk(tree):
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
             _check_function(path, node, issues)
+        elif isinstance(node, ast.ClassDef):
+            _check_class(path, node, issues)
         if isinstance(node, ast.Compare):
             _check_comparison(path, node, issues)
     return issues
 
 
 def _check_function(
-    path: Path, node: ast.FunctionDef, issues: list[str]
+    path: Path,
+    node: ast.FunctionDef | ast.AsyncFunctionDef,
+    issues: list[str],
 ) -> None:
     """Check length, arguments, complexity and documentation of a function."""
     length = node.end_lineno - node.lineno + 1
@@ -78,22 +93,37 @@ def _check_function(
         )
 
 
+def _check_class(path: Path, node: ast.ClassDef, issues: list[str]) -> None:
+    """Check that every class has a documentation string."""
+    if not ast.get_docstring(node):
+        issues.append(f"{path}:{node.lineno}: нет docstring у {node.name}")
+
+
+def _is_numeric_literal(node: ast.expr) -> bool:
+    """Recognize numeric literals, including signed numeric literals."""
+    if isinstance(node, ast.Constant):
+        return isinstance(node.value, (int, float, complex)) and not isinstance(
+            node.value, bool
+        )
+    if isinstance(node, ast.UnaryOp) and isinstance(
+        node.op, (ast.UAdd, ast.USub)
+    ):
+        return _is_numeric_literal(node.operand)
+    return False
+
+
 def _check_comparison(path: Path, node: ast.Compare, issues: list[str]) -> None:
     """Reject raw numeric literals used directly in comparisons."""
     values = [node.left, *node.comparators]
-    for value in values:
-        is_number = isinstance(value, ast.Constant)
-        if is_number and isinstance(value.value, (int, float)):
-            if not isinstance(value.value, bool):
-                issues.append(
-                    f"{path}:{node.lineno}: используйте именованную константу"
-                )
-                return
+    if any(_is_numeric_literal(value) for value in values):
+        issues.append(
+            f"{path}:{node.lineno}: используйте именованную константу"
+        )
 
 
 def main() -> int:
-    """Check all Python modules in the source directory."""
-    files = sorted(Path("src").glob("*.py"))
+    """Check all Python modules in source, test and helper directories."""
+    files = source_files()
     issues = [issue for path in files for issue in check_file(path)]
     if issues:
         print("\n".join(issues))

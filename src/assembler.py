@@ -22,7 +22,7 @@ def build_argument_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--test", action="store_true",
-        help="Показать IR и машинные байты без сохранения файла"
+        help="Показать IR и машинные байты"
     )
     return parser
 
@@ -33,13 +33,12 @@ def main(argv: list[str] | None = None) -> int:
     try:
         instructions = parse_yaml_file(args.input)
         binary = encode_program(instructions)
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        args.output.write_bytes(binary)
         if args.test:
             print(format_ir(instructions))
             print()
             print(format_machine_code(instructions))
-            return 0
-        args.output.parent.mkdir(parents=True, exist_ok=True)
-        args.output.write_bytes(binary)
     except (AssemblerError, OSError) as error:
         print(f"Ошибка ассемблера: {error}", file=sys.stderr)
         return 1
