@@ -58,6 +58,20 @@ python -m src.interpreter output/task_main.bin --dump output/memory.csv --start 
 `--start` и `--end` задают адреса первого и последнего значения. Конечный
 адрес включается в дамп. Значения выводятся с шагом четыре байта.
 
+### Проверка копирования массива
+
+Файл `examples/memory_copy.yaml` проверяет копирование пяти элементов из
+памяти с адреса 1024 в память с адреса 1044. Сначала программа записывает
+исходные значения, затем копирует их командами `READ` и `WRITE`.
+
+```powershell
+python -m src.assembler examples/memory_copy.yaml -o output/memory_copy.bin
+python -m src.interpreter output/memory_copy.bin --dump output/memory_copy.csv --start 1024 --end 1060
+```
+
+В CSV должны находиться одинаковые значения в исходной и целевой областях.
+Подробный ожидаемый результат приведён в `docs/EXPECTED_RESULTS.md`.
+
 ## Формат YAML
 
 Каждый документ содержит корневое поле `program` со списком команд.

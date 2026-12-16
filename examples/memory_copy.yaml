@@ -1,0 +1,84 @@
+program:
+  - command: load_const
+    register: 0
+    value: 1024
+  - command: load_const
+    register: 1
+    value: 1044
+
+  - command: load_const
+    register: 2
+    value: 17
+  - command: write
+    source_register: 2
+    base_register: 0
+    offset: 0
+  - command: load_const
+    register: 2
+    value: -4
+  - command: write
+    source_register: 2
+    base_register: 0
+    offset: 4
+  - command: load_const
+    register: 2
+    value: 0
+  - command: write
+    source_register: 2
+    base_register: 0
+    offset: 8
+  - command: load_const
+    register: 2
+    value: 256
+  - command: write
+    source_register: 2
+    base_register: 0
+    offset: 12
+  - command: load_const
+    register: 2
+    value: 91
+  - command: write
+    source_register: 2
+    base_register: 0
+    offset: 16
+
+  - command: read
+    base_register: 0
+    offset: 0
+    destination_register: 2
+  - command: write
+    source_register: 2
+    base_register: 1
+    offset: 0
+  - command: read
+    base_register: 0
+    offset: 4
+    destination_register: 2
+  - command: write
+    source_register: 2
+    base_register: 1
+    offset: 4
+  - command: read
+    base_register: 0
+    offset: 8
+    destination_register: 2
+  - command: write
+    source_register: 2
+    base_register: 1
+    offset: 8
+  - command: read
+    base_register: 0
+    offset: 12
+    destination_register: 2
+  - command: write
+    source_register: 2
+    base_register: 1
+    offset: 12
+  - command: read
+    base_register: 0
+    offset: 16
+    destination_register: 2
+  - command: write
+    source_register: 2
+    base_register: 1
+    offset: 16
