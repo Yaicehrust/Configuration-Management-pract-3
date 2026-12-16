@@ -1,0 +1,15 @@
+program:
+- command: load_const
+  register: 0
+  value: 100
+- command: load_const
+  register: 1
+  value: 42
+- command: write
+  source_register: 1
+  base_register: 0
+  offset: 0
+- command: read
+  base_register: 0
+  offset: 0
+  destination_register: 2
