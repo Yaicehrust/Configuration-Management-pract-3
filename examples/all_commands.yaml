@@ -1,0 +1,18 @@
+program:
+  - command: load_const
+    register: 11
+    value: 311
+
+  - command: read
+    base_register: 14
+    offset: 53
+    destination_register: 36
+
+  - command: write
+    source_register: 12
+    base_register: 56
+    offset: 484
+
+  - command: max
+    target_register: 57
+    address_register: 8
